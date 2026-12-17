@@ -148,7 +148,7 @@
     .rank-badge { font-size: 0.7rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: rgba(56, 189, 248, 0.18); color: #7dd3fc; }
     .adv-pts { font-size: 0.78rem; font-weight: 800; color: #a9de72; }
     .caps-strip { display: inline-flex; align-items: center; gap: 2px; min-height: 16px; flex-wrap: wrap; }
-    .caps-strip svg { width: 16px; height: 16px; }
+    .caps-strip canvas { width: 16px; height: 16px; }
 
     .clock-box {
       background: var(--bg-dark-box);
@@ -173,6 +173,7 @@
       overflow: hidden;
       box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
       user-select: none;
+      -webkit-user-select: none;
       touch-action: none;
       border: 2px solid #181715;
     }
@@ -183,6 +184,7 @@
       display: grid;
       grid-template-columns: repeat(8, 1fr);
       grid-template-rows: repeat(8, 1fr);
+      touch-action: none;
     }
 
     .checkmate-celebration {
@@ -220,6 +222,7 @@
       justify-content: center;
       align-items: center;
       cursor: pointer;
+      touch-action: none;
       transition: background-color 0.08s ease;
     }
     .sq.light { background: var(--sq-light); color: var(--sq-coord-l); }
@@ -238,7 +241,7 @@
       width: 28%;
       height: 28%;
       border-radius: 50%;
-      background: rgba(0, 0, 0, 0.25);
+      background: rgba(0, 0, 0, 0.28);
       z-index: 3;
       pointer-events: none;
     }
@@ -248,7 +251,7 @@
       position: absolute;
       inset: 6%;
       border-radius: 50%;
-      border: 5px solid rgba(0, 0, 0, 0.26);
+      border: 5px solid rgba(0, 0, 0, 0.3);
       z-index: 3;
       pointer-events: none;
     }
@@ -276,27 +279,34 @@
     .coord.file { bottom: 2px; right: 4px; }
 
     .piece-wrap {
-      width: 90%;
-      height: 90%;
+      width: 92%;
+      height: 92%;
       z-index: 2;
       cursor: grab;
-      transition: transform 0.1s ease;
-      will-change: transform;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
-    .piece-wrap:active { cursor: grabbing; transform: scale(1.05); }
-    .piece-wrap svg { width: 100%; height: 100%; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.42)); }
+    .piece-wrap:active { cursor: grabbing; }
+    .piece-wrap canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      pointer-events: none;
+    }
 
     .drag-ghost {
       position: fixed;
-      width: 68px;
-      height: 68px;
+      width: 72px;
+      height: 72px;
       pointer-events: none;
       z-index: 200;
-      transform: translate3d(-50%, -50%, 0) scale(1.14);
+      transform: translate3d(-50%, -50%, 0) scale(1.16);
       filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.65));
       will-change: transform;
     }
-    .drag-ghost svg { width: 100%; height: 100%; }
+    .drag-ghost canvas { width: 100%; height: 100%; display: block; }
 
     .side-panel {
       background: var(--bg-panel);
@@ -355,6 +365,8 @@
     .btn-blue:hover { background: #4f8ff7; }
     .btn-purple { background: #7e22ce; color: #ffffff; }
     .btn-purple:hover { background: #9333ea; }
+    .btn-amber { background: #b45309; color: #ffffff; }
+    .btn-amber:hover { background: #d97706; }
     .btn-skip { background: #4b5563; color: #ffffff; padding: 7px 12px; font-size: 0.8rem; flex-shrink: 0; }
     .btn-skip:hover { background: #6b7280; }
     .btn-cta { width: 100%; padding: 10px; font-size: 0.94rem; font-weight: 900; }
@@ -545,7 +557,7 @@
     .modal-bg.hidden { display: none; }
     .modal-box { background: var(--bg-panel); padding: 16px; border-radius: 12px; display: flex; gap: 10px; }
     .promo-choice { width: 64px; height: 64px; padding: 6px; background: var(--sq-light); border-radius: 8px; display: flex; align-items: center; justify-content: center; }
-    .promo-choice svg { width: 100%; height: 100%; }
+    .promo-choice canvas { width: 100%; height: 100%; display: block; }
   </style>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -645,7 +657,6 @@
         <button type="button" class="tab-btn" data-tab="ranksTab">Ratings</button>
       </div>
 
-      <!-- Coach character shown ONLY on Brilliant, Great, Mistake, Blunder with Skip -->
       <div id="coachPopup" class="coach-popup" aria-live="polite">
         <div id="popupCoachAvatar" class="coach-avatar">🧑‍🏫</div>
         <div style="flex:1;min-width:0;">
@@ -655,7 +666,6 @@
         <button id="skipCoachBtn" type="button" class="btn-skip">Skip</button>
       </div>
 
-      <!-- Virtual Move Preview Bar with AI Expected Reply & Evaluation -->
       <div id="previewBar" class="preview-bar">
         <div class="preview-top">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -670,7 +680,6 @@
         <div id="previewAiReply" class="preview-sub"></div>
       </div>
 
-      <!-- Play Tab -->
       <div id="playTab" class="tab-pane active">
         <div class="grid-2">
           <select id="modeSel">
@@ -714,15 +723,16 @@
           </div>
         </div>
 
-        <div class="grid-2">
+        <div class="grid-3">
           <select id="themeSel">
-            <option value="green" selected>Board: Classic Green</option>
-            <option value="wood">Board: Walnut Wood</option>
-            <option value="ocean">Board: Ocean Blue</option>
-            <option value="obsidian">Board: Obsidian Dark</option>
+            <option value="green" selected>Board: Green</option>
+            <option value="wood">Board: Wood</option>
+            <option value="ocean">Board: Ocean</option>
+            <option value="obsidian">Board: Dark</option>
           </select>
 
-          <button id="virtualBtn" type="button" class="btn-purple">Virtual Move: OFF</button>
+          <button id="virtualBtn" type="button" class="btn-purple">Virtual: OFF</button>
+          <button id="aiDiceBtn" type="button" class="btn-amber">🎲 AI Turn</button>
         </div>
 
         <div id="evalBanner" class="eval-banner">
@@ -743,7 +753,6 @@
         <button id="newGameBtn" type="button" class="btn-green btn-cta">New Game</button>
       </div>
 
-      <!-- Optional Tutorial & Coach Tab -->
       <div id="coachTab" class="tab-pane">
         <div class="coach-card">
           <div id="coachAvatar" class="coach-avatar">🧑‍🏫</div>
@@ -776,7 +785,6 @@
         </div>
       </div>
 
-      <!-- Tactical Training Tab -->
       <div id="puzzleTab" class="tab-pane">
         <div class="info-card">
           <div style="display:flex;justify-content:space-between;font-weight:900;margin-bottom:4px;">
@@ -795,7 +803,6 @@
         <div id="puzzleFeedback" class="status-box">Training inactive — click New Puzzle</div>
       </div>
 
-      <!-- Ratings Tab -->
       <div id="ranksTab" class="tab-pane">
         <div class="info-card">
           <div style="font-weight:900;margin-bottom:4px;">Your Rating: <span id="myRankSummary">1200 — Club Player</span></div>
@@ -820,10 +827,10 @@
 
   <script>
     (() => {
-      const ACC_KEY = "chess_club_user_account_v26";
-      const TAKEN_KEY = "chess_club_taken_names_v26";
-      const PREF_KEY = "chess_club_prefs_v26";
-      const STATS_KEY = "chess_club_stats_v26";
+      const ACC_KEY = "chess_club_user_account_v31";
+      const TAKEN_KEY = "chess_club_taken_names_v31";
+      const PREF_KEY = "chess_club_prefs_v31";
+      const STATS_KEY = "chess_club_stats_v31";
       const chess = new Chess();
 
       const checkmateCelebration = document.getElementById("checkmateCelebration");
@@ -865,6 +872,7 @@
       const evalPill = document.getElementById("evalPill");
       const evalText = document.getElementById("evalText");
       const virtualBtn = document.getElementById("virtualBtn");
+      const aiDiceBtn = document.getElementById("aiDiceBtn");
 
       const modeSel = document.getElementById("modeSel");
       const diffSel = document.getElementById("diffSel");
@@ -1141,7 +1149,7 @@
           }
           if (typeof p.virtualMoveMode === "boolean") {
             virtualMoveMode = p.virtualMoveMode;
-            virtualBtn.textContent = virtualMoveMode ? "Virtual Move: ON" : "Virtual Move: OFF";
+            virtualBtn.textContent = virtualMoveMode ? "Virtual: ON" : "Virtual: OFF";
           }
         } catch (_) {}
       }
@@ -1309,23 +1317,175 @@
         startPeerConnect(targetId);
       };
 
-      function richPieceSVG(color, type) {
-        const isW = color === "w";
-        const mainFill = isW ? "#ffffff" : "#181715";
-        const secFill  = isW ? "#e6e3dc" : "#2f2c28";
-        const stroke   = isW ? "#141312" : "#090909";
-        const rim      = isW ? "#141312" : "#6b655e";
-        const accent   = isW ? "#81b64c" : "#e59824";
+      function drawPieceToCanvas(canvas, color, type) {
+        const size = 128;
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
 
-        const art = {
-          p: `<circle cx="32" cy="19.5" r="8.2" fill="${mainFill}" stroke="${stroke}" stroke-width="2.6"/><path d="M21.5 34.5 C21.5 28.5, 42.5 28.5, 42.5 34.5 L39.5 47 H24.5 Z" fill="${secFill}" stroke="${stroke}" stroke-width="2.5"/><rect x="15.5" y="47" width="33" height="7.5" rx="3.5" fill="${mainFill}" stroke="${stroke}" stroke-width="2.5"/><path d="M24.5 34 H39.5" stroke="${rim}" stroke-width="1.5"/>`,
-          r: `<path d="M16.5 13 H22 V19.5 H29 V13 H35 V19.5 H42 V13 H47.5 V26.5 L42 30.5 V47 H22 V30.5 L16.5 26.5 Z" fill="${mainFill}" stroke="${stroke}" stroke-width="2.5"/><path d="M24 34 H40" stroke="${accent}" stroke-width="2.3" stroke-linecap="round"/><rect x="14.5" y="47" width="35" height="7.5" rx="3.5" fill="${secFill}" stroke="${stroke}" stroke-width="2.5"/>`,
-          n: `<path d="M20.5 47 L24.5 32.5 L17.5 28.5 C15 22, 22.5 14.5, 33 12.5 L36.5 8.5 L39.5 14.8 C46 18, 48 28.5, 43.5 36.5 L45.5 47 Z" fill="${mainFill}" stroke="${stroke}" stroke-width="2.5"/><circle cx="27.5" cy="20.5" r="2.4" fill="${isW ? "#141312" : "#ffffff"}"/><rect x="15.5" y="47" width="33" height="7.5" rx="3.5" fill="${secFill}" stroke="${stroke}" stroke-width="2.5"/>`,
-          b: `<path d="M32 9.5 C23.5 18, 19.5 27.5, 22.5 36.5 L25.5 47 H38.5 L41.5 36.5 C44.5 27.5, 40.5 18, 32 9.5 Z" fill="${mainFill}" stroke="${stroke}" stroke-width="2.5"/><circle cx="32" cy="10" r="3.2" fill="${accent}" stroke="${stroke}" stroke-width="2.1"/><path d="M26.5 24.5 L37.5 32.5 M37.5 24.5 L26.5 32.5" stroke="${rim}" stroke-width="2.1" stroke-linecap="round"/><rect x="15.5" y="47" width="33" height="7.5" rx="3.5" fill="${secFill}" stroke="${stroke}" stroke-width="2.5"/>`,
-          q: `<path d="M13 20.5 L21 35.5 L26.8 15.5 L32 35.5 L37.2 15.5 L43 35.5 L51 20.5 L44.5 47 H19.5 Z" fill="${mainFill}" stroke="${stroke}" stroke-width="2.5"/><circle cx="13" cy="17.5" r="2.7" fill="${accent}" stroke="${stroke}" stroke-width="1.9"/><circle cx="26.8" cy="12.5" r="2.7" fill="${accent}" stroke="${stroke}" stroke-width="1.9"/><circle cx="32" cy="10.5" r="3" fill="${accent}" stroke="${stroke}" stroke-width="1.9"/><circle cx="37.2" cy="12.5" r="2.7" fill="${accent}" stroke="${stroke}" stroke-width="1.9"/><circle cx="51" cy="17.5" r="2.7" fill="${accent}" stroke="${stroke}" stroke-width="1.9"/><rect x="15.5" y="47" width="33" height="7.5" rx="3.5" fill="${secFill}" stroke="${stroke}" stroke-width="2.5"/>`,
-          k: `<path d="M32 7.5 V18.5 M26.5 13 H37.5" stroke="${accent}" stroke-width="3.2" stroke-linecap="round"/><path d="M19.5 24 C19.5 18.8, 44.5 18.8, 44.5 24 L40.5 47 H23.5 Z" fill="${mainFill}" stroke="${stroke}" stroke-width="2.5"/><rect x="14.5" y="47" width="35" height="7.5" rx="3.5" fill="${secFill}" stroke="${stroke}" stroke-width="2.5"/>`
+        ctx.clearRect(0, 0, size, size);
+        ctx.save();
+        ctx.scale(size / 64, size / 64);
+
+        const isW = color === "w";
+        const mainFill = isW ? "#ffffff" : "#09090b";
+        const baseFill = isW ? "#e5e2dc" : "#000000";
+        const outline  = isW ? "#111111" : "#000000";
+        const detail   = isW ? "#111111" : "#3f3f46";
+
+        ctx.fillStyle = mainFill;
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 2.6;
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+
+        const base = () => {
+          ctx.fillStyle = baseFill;
+          ctx.beginPath();
+          ctx.roundRect(14.5, 47, 35, 7.5, 3.5);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = mainFill;
         };
-        return `<svg viewBox="0 0 64 64">${art[type] || ""}</svg>`;
+
+        if (type === "p") {
+          ctx.beginPath();
+          ctx.arc(32, 19.5, 8.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(21.5, 34.5);
+          ctx.bezierCurveTo(21.5, 28.5, 42.5, 28.5, 42.5, 34.5);
+          ctx.lineTo(39.5, 47);
+          ctx.lineTo(24.5, 47);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          base();
+        } else if (type === "r") {
+          ctx.beginPath();
+          ctx.moveTo(16.5, 13);
+          ctx.lineTo(22, 13);
+          ctx.lineTo(22, 19.5);
+          ctx.lineTo(29, 19.5);
+          ctx.lineTo(29, 13);
+          ctx.lineTo(35, 13);
+          ctx.lineTo(35, 19.5);
+          ctx.lineTo(42, 19.5);
+          ctx.lineTo(42, 13);
+          ctx.lineTo(47.5, 13);
+          ctx.lineTo(47.5, 26.5);
+          ctx.lineTo(42, 30.5);
+          ctx.lineTo(42, 47);
+          ctx.lineTo(22, 47);
+          ctx.lineTo(22, 30.5);
+          ctx.lineTo(16.5, 26.5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.strokeStyle = detail;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(24, 34);
+          ctx.lineTo(40, 34);
+          ctx.stroke();
+          ctx.strokeStyle = outline;
+          ctx.lineWidth = 2.6;
+          base();
+        } else if (type === "n") {
+          ctx.beginPath();
+          ctx.moveTo(20.5, 47);
+          ctx.lineTo(24.5, 32.5);
+          ctx.lineTo(17.5, 28.5);
+          ctx.bezierCurveTo(15, 22, 22.5, 14.5, 33, 12.5);
+          ctx.lineTo(36.5, 8.5);
+          ctx.lineTo(39.5, 14.8);
+          ctx.bezierCurveTo(46, 18, 48, 28.5, 43.5, 36.5);
+          ctx.lineTo(45.5, 47);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = isW ? "#111111" : "#a1a1aa";
+          ctx.beginPath();
+          ctx.arc(27.5, 20.5, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+          base();
+        } else if (type === "b") {
+          ctx.beginPath();
+          ctx.moveTo(32, 9.5);
+          ctx.bezierCurveTo(23.5, 18, 19.5, 27.5, 22.5, 36.5);
+          ctx.lineTo(25.5, 47);
+          ctx.lineTo(38.5, 47);
+          ctx.lineTo(41.5, 36.5);
+          ctx.bezierCurveTo(44.5, 27.5, 40.5, 18, 32, 9.5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = mainFill;
+          ctx.beginPath();
+          ctx.arc(32, 10, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          base();
+        } else if (type === "q") {
+          ctx.beginPath();
+          ctx.moveTo(13, 20.5);
+          ctx.lineTo(21, 35.5);
+          ctx.lineTo(26.8, 15.5);
+          ctx.lineTo(32, 35.5);
+          ctx.lineTo(37.2, 15.5);
+          ctx.lineTo(43, 35.5);
+          ctx.lineTo(51, 20.5);
+          ctx.lineTo(44.5, 47);
+          ctx.lineTo(19.5, 47);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = isW ? "#111111" : "#52525b";
+          for (const [cx, cy, r] of [[13, 17.5, 2.6], [26.8, 12.5, 2.6], [32, 10.5, 3], [37.2, 12.5, 2.6], [51, 17.5, 2.6]]) {
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          base();
+        } else if (type === "k") {
+          ctx.strokeStyle = detail;
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.moveTo(32, 7.5);
+          ctx.lineTo(32, 18.5);
+          ctx.moveTo(26.5, 13);
+          ctx.lineTo(37.5, 13);
+          ctx.stroke();
+
+          ctx.strokeStyle = outline;
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.moveTo(19.5, 24);
+          ctx.bezierCurveTo(19.5, 18.8, 44.5, 18.8, 44.5, 24);
+          ctx.lineTo(40.5, 47);
+          ctx.lineTo(23.5, 47);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          base();
+        }
+
+        ctx.restore();
+      }
+
+      function createPieceCanvas(color, type) {
+        const c = document.createElement("canvas");
+        c.dataset.side = color;
+        drawPieceToCanvas(c, color, type);
+        return c;
       }
 
       function normName(s) { return s.trim().replace(/\s+/g, " ").toLowerCase(); }
@@ -1626,6 +1786,29 @@
         renderBoard();
       };
 
+      function triggerDiceOrAiTurn() {
+        if (gameOver()) return;
+        const diceRoll = Math.floor(Math.random() * 6) + 1;
+        beep("join");
+        const turnSide = chess.turn();
+        const moves = chess.moves({ verbose: true });
+        if (!moves.length) return;
+        const chosen = (diceRoll <= 2)
+          ? moves[Math.floor(Math.random() * moves.length)]
+          : bestMove(turnSide, 2);
+        if (chosen) {
+          statusBox.textContent = `🎲 Dice: ${diceRoll} — ${turnSide === "w" ? "White" : "AI"} plays ${chosen.san}`;
+          applyMoveInternal(chosen.from, chosen.to, chosen.promotion || "q", false);
+        }
+      }
+
+      aiDiceBtn.onclick = () => {
+        if (modeSel.value === "ai" && chess.turn() === "w") {
+          modeSel.value = "pvp";
+        }
+        triggerDiceOrAiTurn();
+      };
+
       function stepAI() {
         clearTimeout(aiTimer);
         if (gameOver()) return;
@@ -1689,6 +1872,13 @@
         botClock.classList.toggle("active", !gameOver() && chess.turn() === botSide);
       }
 
+      function renderCapsInto(container, piecesList, capturedSide) {
+        container.innerHTML = "";
+        for (const t of piecesList) {
+          container.appendChild(createPieceCanvas(capturedSide, t));
+        }
+      }
+
       function updateCapturesAndPlayers() {
         const startCount = { p: 8, n: 2, b: 2, r: 2, q: 1 };
         const curCount = { w: { p: 0, n: 0, b: 0, r: 0, q: 0 }, b: { p: 0, n: 0, b: 0, r: 0, q: 0 } };
@@ -1748,8 +1938,8 @@
         topRank.textContent = getRankTitle(topRate);
         botRank.textContent = getRankTitle(botRate);
 
-        topCaps.innerHTML = (topSide === "w" ? capByW : capByB).map(t => richPieceSVG(topSide === "w" ? "b" : "w", t)).join("");
-        botCaps.innerHTML = (botSide === "w" ? capByW : capByB).map(t => richPieceSVG(botSide === "w" ? "b" : "w", t)).join("");
+        renderCapsInto(topCaps, topSide === "w" ? capByW : capByB, topSide === "w" ? "b" : "w");
+        renderCapsInto(botCaps, botSide === "w" ? capByW : capByB, botSide === "w" ? "b" : "w");
 
         const topScore = topSide === "w" ? wPts : bPts;
         const botScore = botSide === "w" ? wPts : bPts;
@@ -1800,6 +1990,24 @@
         const temp = new Chess();
         temp.load(virtualPreview.previewFen);
         return temp.board();
+      }
+
+      function handleSquareTap(sq, piece, targets) {
+        if (!canAct()) return;
+        if (selected && targets.has(sq)) {
+          const m = targets.get(sq);
+          attemptMove(selected, sq, m.flags.includes("p"));
+          return;
+        }
+        if (virtualPreview) clearVirtualPreview();
+        if (piece && piece.color === chess.turn()) {
+          selected = selected === sq ? null : sq;
+          hintMove = null;
+          renderBoard();
+        } else {
+          selected = null;
+          renderBoard();
+        }
       }
 
       function renderBoard() {
@@ -1874,39 +2082,41 @@
             if (piece) {
               const wrap = document.createElement("div");
               wrap.className = "piece-wrap";
-              wrap.innerHTML = richPieceSVG(piece.color, piece.type);
+              wrap.appendChild(createPieceCanvas(piece.color, piece.type));
               wrap.onpointerdown = (e) => {
                 if (e.button !== 0 && e.pointerType === "mouse") return;
                 if (!canAct()) return;
+                if (selected && targets.has(sq)) {
+                  const m = targets.get(sq);
+                  e.stopPropagation();
+                  attemptMove(selected, sq, m.flags.includes("p"));
+                  return;
+                }
                 if (virtualPreview) clearVirtualPreview();
                 if (piece.color !== chess.turn()) return;
+                e.stopPropagation();
                 selected = sq;
                 hintMove = null;
-                dragCtx = { from: sq, piece, moved: false };
-                dragGhost.innerHTML = richPieceSVG(piece.color, piece.type);
-                dragGhost.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0) scale(1.14)`;
-                dragGhost.style.display = "block";
+                dragCtx = {
+                  from: sq,
+                  piece,
+                  startX: e.clientX,
+                  startY: e.clientY,
+                  dragging: false,
+                  handledTap: false
+                };
                 renderBoard();
               };
               cell.appendChild(wrap);
             }
 
-            cell.onclick = () => {
-              if (!canAct()) return;
-              if (selected && targets.has(sq)) {
-                const m = targets.get(sq);
-                attemptMove(selected, sq, m.flags.includes("p"));
+            cell.onclick = (e) => {
+              if (dragCtx && dragCtx.handledTap) {
+                dragCtx = null;
                 return;
               }
-              if (virtualPreview) clearVirtualPreview();
-              if (piece && piece.color === chess.turn()) {
-                selected = selected === sq ? null : sq;
-                hintMove = null;
-                renderBoard();
-              } else {
-                selected = null;
-                renderBoard();
-              }
+              e.stopPropagation();
+              handleSquareTap(sq, piece, targets);
             };
 
             frag.appendChild(cell);
@@ -1917,13 +2127,22 @@
 
       window.addEventListener("pointermove", (e) => {
         if (!dragCtx) return;
-        dragCtx.moved = true;
+        const dx = Math.abs(e.clientX - dragCtx.startX);
+        const dy = Math.abs(e.clientY - dragCtx.startY);
+        if (!dragCtx.dragging && (dx > 6 || dy > 6)) {
+          dragCtx.dragging = true;
+          dragGhost.innerHTML = "";
+          dragGhost.appendChild(createPieceCanvas(dragCtx.piece.color, dragCtx.piece.type));
+          dragGhost.style.display = "block";
+          beep("move");
+        }
+        if (!dragCtx.dragging) return;
         latestPointer = { x: e.clientX, y: e.clientY };
         if (!rafMoveId) {
           rafMoveId = requestAnimationFrame(() => {
             rafMoveId = null;
-            if (!dragCtx || !latestPointer) return;
-            dragGhost.style.transform = `translate3d(${latestPointer.x}px, ${latestPointer.y}px, 0) scale(1.14)`;
+            if (!dragCtx || !dragCtx.dragging || !latestPointer) return;
+            dragGhost.style.transform = `translate3d(${latestPointer.x}px, ${latestPointer.y}px, 0) scale(1.16)`;
           });
         }
       });
@@ -1931,13 +2150,22 @@
       window.addEventListener("pointerup", (e) => {
         if (!dragCtx) return;
         const ctx = dragCtx;
-        dragCtx = null;
         latestPointer = null;
         if (rafMoveId) { cancelAnimationFrame(rafMoveId); rafMoveId = null; }
         dragGhost.style.display = "none";
+
+        if (!ctx.dragging) {
+          ctx.handledTap = true;
+          setTimeout(() => {
+            if (dragCtx === ctx) dragCtx = null;
+          }, 80);
+          return;
+        }
+
+        dragCtx = null;
         const dropSq = clientToSq(e.clientX, e.clientY);
         if (!dropSq || dropSq === ctx.from) {
-          if (ctx.moved) renderBoard();
+          renderBoard();
           return;
         }
         const legal = chess.moves({ square: ctx.from, verbose: true }).find(m => m.to === dropSq);
@@ -1953,7 +2181,7 @@
             const btn = document.createElement("button");
             btn.type = "button";
             btn.className = "promo-choice";
-            btn.innerHTML = richPieceSVG(chess.turn(), pr);
+            btn.appendChild(createPieceCanvas(chess.turn(), pr));
             btn.onclick = () => {
               const pMove = pendingPromo;
               pendingPromo = null;
@@ -2094,7 +2322,7 @@
 
       virtualBtn.onclick = () => {
         virtualMoveMode = !virtualMoveMode;
-        virtualBtn.textContent = virtualMoveMode ? "Virtual Move: ON" : "Virtual Move: OFF";
+        virtualBtn.textContent = virtualMoveMode ? "Virtual: ON" : "Virtual: OFF";
         if (!virtualMoveMode) clearVirtualPreview();
         savePrefs();
         renderBoard();
